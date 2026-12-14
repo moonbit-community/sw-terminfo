@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, Debug, ToJson)
 pub enum BooleanAbility {
   AutoLeftMargin
   AutoRightMargin
@@ -45,10 +46,10 @@ pub enum BooleanAbility {
   HasHardwareTabs
   ReturnDoesClrEol
   // Tip: edit this enum need to update all_boolean_abilities array too
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
-pub impl Show for BooleanAbility with output(self, logger) {
+pub impl Show for BooleanAbility with fn output(self, logger) {
   logger.write_string(@debug.to_string(self))
 }
 
@@ -102,56 +103,57 @@ pub let all_boolean_abilities : @vector.Vector[BooleanAbility] = @vector.from_ar
 )
 
 ///|
+#derive(Eq, Debug, ToJson)
 pub enum NumericAbility {
-  Columns(Int)
-  InitTabs(Int)
-  Lines(Int)
-  LinesOfMemory(Int)
-  MagicCookieGlitch(Int)
-  PaddingBaudRate(Int)
-  VirtualTerminal(Int)
-  WidthStatusLine(Int)
-  NumLabels(Int)
-  LabelHeight(Int)
-  LabelWidth(Int)
-  MaxAttributes(Int)
-  MaximumWindows(Int)
-  MaxColors(Int)
-  MaxPairs(Int)
-  NoColorVideo(Int)
-  BufferCapacity(Int)
-  DotVertSpacing(Int)
-  DotHorzSpacing(Int)
-  MaxMicroAddress(Int)
-  MaxMicroJump(Int)
-  MicroColSize(Int)
-  MicroLineSize(Int)
-  NumberOfPins(Int)
-  OutputResChar(Int)
-  OutputResLine(Int)
-  OutputResHorzInch(Int)
-  OutputResVertInch(Int)
-  PrintRate(Int)
-  WideCharSize(Int)
-  Buttons(Int)
-  BitImageEntwining(Int)
-  BitImageType(Int)
-  MagicCookieGlitchUl(Int)
-  CarriageReturnDelay(Int)
-  NewLineDelay(Int)
-  BackspaceDelay(Int)
-  HorizontalTabDelay(Int)
-  NumberOfFunctionKeys(Int)
+  Columns(Int32)
+  InitTabs(Int32)
+  Lines(Int32)
+  LinesOfMemory(Int32)
+  MagicCookieGlitch(Int32)
+  PaddingBaudRate(Int32)
+  VirtualTerminal(Int32)
+  WidthStatusLine(Int32)
+  NumLabels(Int32)
+  LabelHeight(Int32)
+  LabelWidth(Int32)
+  MaxAttributes(Int32)
+  MaximumWindows(Int32)
+  MaxColors(Int32)
+  MaxPairs(Int32)
+  NoColorVideo(Int32)
+  BufferCapacity(Int32)
+  DotVertSpacing(Int32)
+  DotHorzSpacing(Int32)
+  MaxMicroAddress(Int32)
+  MaxMicroJump(Int32)
+  MicroColSize(Int32)
+  MicroLineSize(Int32)
+  NumberOfPins(Int32)
+  OutputResChar(Int32)
+  OutputResLine(Int32)
+  OutputResHorzInch(Int32)
+  OutputResVertInch(Int32)
+  PrintRate(Int32)
+  WideCharSize(Int32)
+  Buttons(Int32)
+  BitImageEntwining(Int32)
+  BitImageType(Int32)
+  MagicCookieGlitchUl(Int32)
+  CarriageReturnDelay(Int32)
+  NewLineDelay(Int32)
+  BackspaceDelay(Int32)
+  HorizontalTabDelay(Int32)
+  NumberOfFunctionKeys(Int32)
   // Tip: edit this enum need to update all_numeric_abilities array too
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
-pub impl Show for NumericAbility with output(self, logger) {
+pub impl Show for NumericAbility with fn output(self, logger) {
   logger.write_string(@debug.to_string(self))
 }
 
 ///|
-pub let all_numeric_abilities : @vector.Vector[(Int) -> NumericAbility] = @vector.from_array([
+pub let all_numeric_abilities : @vector.Vector[(Int32) -> NumericAbility] = @vector.from_array([
     x => Columns(x),
     x => InitTabs(x),
     x => Lines(x),
@@ -195,6 +197,7 @@ pub let all_numeric_abilities : @vector.Vector[(Int) -> NumericAbility] = @vecto
 )
 
 ///|
+#derive(Eq, Debug, ToJson)
 pub enum StringAbility {
   BackTab(String)
   Bell(String)
@@ -611,10 +614,10 @@ pub enum StringAbility {
   MemoryUnlock(String)
   BoxChars1(String)
   // Tip: edit this enum need to update all_string_abilities array too
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
-pub impl Show for StringAbility with output(self, logger) {
+pub impl Show for StringAbility with fn output(self, logger) {
   logger.write_string(@debug.to_string(self))
 }
 
