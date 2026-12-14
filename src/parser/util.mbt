@@ -1,10 +1,10 @@
 ///|
 priv trait ReadCString {
-  read_cstring(Self, offset : Int) -> String raise @utf8.Malformed
+  fn read_cstring(Self, offset : Int32) -> String raise @utf8.Malformed
 }
 
 ///|
-impl ReadCString for Bytes with read_cstring(self, offset : Int) -> String raise @utf8.Malformed {
+impl ReadCString for Bytes with fn read_cstring(self, offset : Int32) -> String raise @utf8.Malformed {
   let mut i = offset
   while i < self.length() {
     if self[i] == 0 {
