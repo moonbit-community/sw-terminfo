@@ -3,5 +3,4 @@ import {
 
 options(
   deps: [ "ShellWen/sw_terminfo/parser" ],
-  "is-main": false,
 )

@@ -1,28 +1,29 @@
 // Error types for reading and seeking operations
 
 ///|
+#derive(Eq, Debug)
 priv suberror ReadError {
   EndOfStream
   InvalidFormat(String)
-  BufferUnderflow(Int) // expected bytes
-} derive(Eq, Debug)
+  BufferUnderflow(Int32) // expected bytes
+}
 
 // Read trait for reading various data types from binary data
 
 ///|
 priv trait Read {
   // Read int (32-bit) in little endian
-  read_int_le(Self) -> Int raise ReadError
+  fn read_int_le(Self) -> Int32 raise ReadError
 
   // Read short (16-bit) in little endian
-  read_int16_le(Self) -> Int16 raise ReadError
+  fn read_int16_le(Self) -> Int16 raise ReadError
 
   // Read unsigned short (16-bit) in little endian
-  read_uint16_le(Self) -> UInt16 raise ReadError
+  fn read_uint16_le(Self) -> UInt16 raise ReadError
 
   // Read bytes with specified length
   // If length is -1, read until end of stream
-  read_bytes(Self, Int) -> Bytes raise ReadError
+  fn read_bytes(Self, Int32) -> Bytes raise ReadError
 }
 
 // Seek trait for positioning within the data stream
@@ -30,10 +31,10 @@ priv trait Read {
 ///|
 priv trait Seek {
   // Get total length/size
-  length(Self) -> Int64
+  fn length(Self) -> Int64
 
   // Get the remaining bytes
-  remaining(Self) -> Int64
+  fn remaining(Self) -> Int64
 }
 
 // BytesReader wraps a Bytes and provides Read/Seek functionality
@@ -41,14 +42,14 @@ priv trait Seek {
 ///|
 priv struct BytesReader {
   data : Bytes
-  mut position : Int
+  mut position : Int32
 }
 
 // Constructor for BytesReader
 
 ///|
 fn BytesReader::new(data : Bytes) -> BytesReader {
-  { data, position: 0 }
+  { data, position: 0, }
 }
 
 // Helper function to read multiple bytes
@@ -56,7 +57,7 @@ fn BytesReader::new(data : Bytes) -> BytesReader {
 ///|
 fn BytesReader::read_bytes_helper(
   self : BytesReader,
-  count : Int,
+  count : Int32,
 ) -> BytesView raise ReadError {
   if self.position + count > self.data.length() {
     raise ReadError::BufferUnderflow(count)
@@ -69,7 +70,7 @@ fn BytesReader::read_bytes_helper(
 // Implement Read trait for BytesReader
 
 ///|
-impl Read for BytesReader with read_int_le(self) -> Int raise ReadError {
+impl Read for BytesReader with fn read_int_le(self) -> Int32 raise ReadError {
   let bytes = self.read_bytes_helper(4)
   // Convert bytes to int (little endian)
   let b0 = bytes[0].to_int() & 0xFF
@@ -80,7 +81,7 @@ impl Read for BytesReader with read_int_le(self) -> Int raise ReadError {
 }
 
 ///|
-impl Read for BytesReader with read_int16_le(self) -> Int16 raise ReadError {
+impl Read for BytesReader with fn read_int16_le(self) -> Int16 raise ReadError {
   let bytes = self.read_bytes_helper(2)
   // Convert bytes to short (little endian)
   let b0 = Int16::from_byte(bytes[0]) & 0xFF
@@ -89,7 +90,7 @@ impl Read for BytesReader with read_int16_le(self) -> Int16 raise ReadError {
 }
 
 ///|
-impl Read for BytesReader with read_uint16_le(self) -> UInt16 raise ReadError {
+impl Read for BytesReader with fn read_uint16_le(self) -> UInt16 raise ReadError {
   let bytes = self.read_bytes_helper(2)
   // Convert bytes to unsigned short (little endian)
   let b0 = bytes[0].to_uint16() & 0xFF
@@ -98,7 +99,7 @@ impl Read for BytesReader with read_uint16_le(self) -> UInt16 raise ReadError {
 }
 
 ///|
-impl Read for BytesReader with read_bytes(self, length : Int) -> Bytes raise ReadError {
+impl Read for BytesReader with fn read_bytes(self, length : Int32) -> Bytes raise ReadError {
   if length < 0 {
     raise ReadError::InvalidFormat("Negative length not allowed")
   }
@@ -113,11 +114,11 @@ impl Read for BytesReader with read_bytes(self, length : Int) -> Bytes raise Rea
 // Implement Seek trait for BytesReader
 
 ///|
-impl Seek for BytesReader with length(self) -> Int64 {
+impl Seek for BytesReader with fn length(self) -> Int64 {
   self.data.length().to_int64()
 }
 
 ///|
-impl Seek for BytesReader with remaining(self) -> Int64 {
+impl Seek for BytesReader with fn remaining(self) -> Int64 {
   self.data.length().to_int64() - self.position.to_int64()
 }
