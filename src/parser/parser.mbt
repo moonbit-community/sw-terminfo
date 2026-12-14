@@ -39,7 +39,7 @@ pub impl Show for Terminal with output(self, logger) {
 ///|
 pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
   let reader = BytesReader::new(bytes)
-  guard reader.length() >= 12 else {
+  guard Seek::length(reader) >= 12 else {
     raise ParseError::InvalidFormat("Terminal data is too short")
   }
   let mut name = ""
@@ -51,7 +51,7 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
   let ext_num_values : Map[String, Int] = Map([])
   let ext_str_values : Map[String, String] = Map([])
   try {
-    let magic = reader.read_bytes(2)
+    let magic = Read::read_bytes(reader, 2)
     let num_bytes_size = match magic {
       // 16-bit terminfo
       [0x1A, 0x01] => 2
@@ -62,15 +62,15 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
           "Invalid terminal magic: " + magic.to_string(),
         )
     }
-    let name_length = reader.read_uint16_le()
-    let bool_length = reader.read_uint16_le()
-    let num_length = reader.read_uint16_le()
-    let str_length = reader.read_uint16_le()
-    let str_table_length = reader.read_uint16_le()
+    let name_length = Read::read_uint16_le(reader)
+    let bool_length = Read::read_uint16_le(reader)
+    let num_length = Read::read_uint16_le(reader)
+    let str_length = Read::read_uint16_le(reader)
+    let str_table_length = Read::read_uint16_le(reader)
     // read name
     {
-      let raw_name_bytes = reader.read_bytes(name_length.to_int())
-      let raw_name_string = @encoding.decode(raw_name_bytes, encoding=UTF8)
+      let raw_name_bytes = Read::read_bytes(reader, name_length.to_int())
+      let raw_name_string = @utf8.decode(raw_name_bytes)
       // remove the last \0
       let raw_name_string = raw_name_string.trim_end(chars="\u{00}"[:])
       let splited_names = raw_name_string.split("|"[:]).collect()
@@ -84,7 +84,7 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
     }
     // read bool values
     {
-      let raw_bool_bytes = reader.read_bytes(bool_length.to_int())
+      let raw_bool_bytes = Read::read_bytes(reader, bool_length.to_int())
       for i, b in raw_bool_bytes.iter2() {
         // slient fail
         if i > all_boolean_abilities.length() {
@@ -96,8 +96,8 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
       }
     }
     // skip padding
-    if (name_length + bool_length) % 2 != 0 && reader.remaining() > 0 {
-      reader.read_bytes(1) |> ignore
+    if (name_length + bool_length) % 2 != 0 && Seek::remaining(reader) > 0 {
+      Read::read_bytes(reader, 1) |> ignore
     }
     // read numeric values
     for num_index in 0..<num_length.to_int() {
@@ -105,8 +105,8 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
         break
       }
       let num_value = match num_bytes_size {
-        2 => reader.read_int16_le().to_int()
-        4 => reader.read_int_le()
+        2 => Read::read_int16_le(reader).to_int()
+        4 => Read::read_int_le(reader)
         _ =>
           raise ParseError::InvalidFormat(
             "Invalid numeric bytes size: " + num_bytes_size.to_string(),
@@ -124,9 +124,9 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
         .min(all_string_abilities.length())
       let str_offsets : Array[Int] = Array::new(capacity=std_str_length)
       for _ in 0..<std_str_length {
-        str_offsets.push(reader.read_int16_le().to_int())
+        str_offsets.push(Read::read_int16_le(reader).to_int())
       }
-      let tables = reader.read_bytes(str_table_length.to_int())
+      let tables = Read::read_bytes(reader, str_table_length.to_int())
       for i in 0..<std_str_length {
         let str_offset = str_offsets[i]
         if str_offset > tables.length() {
@@ -135,24 +135,23 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
         if str_offset == -1 {
           continue
         }
-        let str_value = try? ReadCString::read_cstring(tables, str_offset)
-        let str_value = str_value
-          .map_err(e => ParseError::InvalidFormat(e.to_string()))
-          .unwrap_or_error()
+        let str_value = ReadCString::read_cstring(tables, str_offset) catch {
+          e => raise ParseError::InvalidFormat(@debug.to_string(e))
+        }
         str_values.push(all_string_abilities[i](str_value))
       }
     }
     // skip padding
-    if str_table_length % 2 != 0 && reader.remaining() > 0 {
-      reader.read_bytes(1) |> ignore
+    if str_table_length % 2 != 0 && Seek::remaining(reader) > 0 {
+      Read::read_bytes(reader, 1) |> ignore
     }
     // read extensions if available (need at least 10 bytes for extension header)
-    if reader.remaining() >= 10 {
-      let ext_bool_length = reader.read_uint16_le()
-      let ext_num_length = reader.read_uint16_le()
-      let ext_str_length = reader.read_uint16_le()
-      let ext_offset_length = reader.read_uint16_le() // offset table length for names
-      let ext_table_length = reader.read_uint16_le() // string table length
+    if Seek::remaining(reader) >= 10 {
+      let ext_bool_length = Read::read_uint16_le(reader)
+      let ext_num_length = Read::read_uint16_le(reader)
+      let ext_str_length = Read::read_uint16_le(reader)
+      let ext_offset_length = Read::read_uint16_le(reader) // offset table length for names
+      let ext_table_length = Read::read_uint16_le(reader) // string table length
 
       // Calculate total extension names count
       let ext_all_length = ext_bool_length.to_int() +
@@ -174,11 +173,11 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
           ext_all_length * 2 + // name offsets  
           ext_table_length.to_int()
 
-        if reader.remaining() >= ext_required_bytes.to_int64() {
+        if Seek::remaining(reader) >= ext_required_bytes.to_int64() {
           // read extended boolean values (will be paired with names later)
           let ext_bool_data : Array[Bool] = []
           if ext_bool_length > 0 {
-            let raw_ext_bool_bytes = reader.read_bytes(ext_bool_length.to_int())
+            let raw_ext_bool_bytes = Read::read_bytes(reader, ext_bool_length.to_int())
             for b in raw_ext_bool_bytes {
               ext_bool_data.push(b != 0)
             }
@@ -186,7 +185,7 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
 
           // skip padding after extended booleans
           if ext_bool_length % 2 != 0 {
-            reader.read_bytes(1) |> ignore
+            Read::read_bytes(reader, 1) |> ignore
           }
 
           // read extended numeric values (will be paired with names later)
@@ -195,7 +194,7 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
             for _ in 0..<ext_num_length.to_int() {
               let num_value = match num_bytes_size {
                 2 => {
-                  let raw_val = reader.read_int16_le().to_int()
+                  let raw_val = Read::read_int16_le(reader).to_int()
                   if raw_val > 0x7fff {
                     -1
                   } else {
@@ -203,7 +202,7 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
                   }
                 }
                 4 => {
-                  let raw_val = reader.read_int_le()
+                  let raw_val = Read::read_int_le(reader)
                   if raw_val > 0x7fffffff {
                     -1
                   } else {
@@ -224,7 +223,7 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
           let ext_str_offsets : Array[Int] = []
           if ext_str_length > 0 {
             for _ in 0..<ext_str_length.to_int() {
-              ext_str_offsets.push(reader.read_int16_le().to_int())
+              ext_str_offsets.push(Read::read_int16_le(reader).to_int())
             }
           }
 
@@ -232,13 +231,13 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
           let ext_name_offsets : Array[Int] = []
           if ext_all_length > 0 {
             for _ in 0..<ext_all_length {
-              ext_name_offsets.push(reader.read_int16_le().to_int())
+              ext_name_offsets.push(Read::read_int16_le(reader).to_int())
             }
           }
 
           // read the extension string/name table
           let ext_table = if ext_table_length > 0 {
-            reader.read_bytes(ext_table_length.to_int())
+            Read::read_bytes(reader, ext_table_length.to_int())
           } else {
             Bytes::new(0)
           }
@@ -253,9 +252,7 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
             if ext_str_offset < 0 || ext_str_offset >= ext_table.length() {
               ext_str_data.push("")
             } else {
-              let ext_str_result = try? ReadCString::read_cstring(
-                ext_table, ext_str_offset,
-              )
+              let ext_str_result = try Ok(ReadCString::read_cstring(ext_table, ext_str_offset)) catch { e => Err(e) }
               match ext_str_result {
                 Ok(ext_str_value) => {
                   ext_str_data.push(ext_str_value)
@@ -274,9 +271,7 @@ pub fn Terminal::from_bytes(bytes : Bytes) -> Terminal raise ParseError {
             if ext_name_offset < 0 || adjusted_offset >= ext_table.length() {
               ext_name_data.push("")
             } else {
-              let ext_name_result = try? ReadCString::read_cstring(
-                ext_table, adjusted_offset,
-              )
+              let ext_name_result = try Ok(ReadCString::read_cstring(ext_table, adjusted_offset)) catch { e => Err(e) }
               match ext_name_result {
                 Ok(ext_name_value) => ext_name_data.push(ext_name_value)
                 Err(_) => ext_name_data.push("")
